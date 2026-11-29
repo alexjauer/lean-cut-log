@@ -110,6 +110,9 @@ body.picking{overflow:hidden}
 .pklist .pkback{border-color:var(--accent)}
 .focus{position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 body.focusing{overflow:hidden}
+.focus,.picker{overscroll-behavior:none}
+.fbody,.pklist{scrollbar-width:none}
+.fbody::-webkit-scrollbar,.pklist::-webkit-scrollbar{display:none}
 body.focusing .tbar{z-index:9;bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}
 .fhead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .fhead button{flex:none;padding:6px 8px;font-size:14px}
@@ -1515,6 +1518,14 @@ function exCard(it){
     </div>`;
 }
 let addAs = "main", cxReturn = null;
+// Full-screen views (workout cards, exercise picker): freeze the page underneath. On iPhone the page behind
+// otherwise scrolls under your finger and shows its scroll bar on top of the card.
+let lockY = 0; const lockers = new Set();
+function pageLock(who, on){
+  const before = lockers.size; on ? lockers.add(who) : lockers.delete(who); const b = document.body, locks = lockers.size;
+  if (on && before === 0 && locks === 1) { lockY = window.scrollY; b.style.position = "fixed"; b.style.top = -lockY + "px"; b.style.left = "0"; b.style.right = "0"; }
+  if (!on && before === 1 && locks === 0) { b.style.position = ""; b.style.top = ""; b.style.left = ""; b.style.right = ""; window.scrollTo(0, lockY); }
+}
 function addToday(k, where, before){
   extras.push({k, before: where === "before" ? before : null, opt: where === "opt"});
   if (mode !== "run") { mode = "run"; modeSet = true; }
@@ -1532,9 +1543,9 @@ function openPicker(mode, base){
   if (mode === "today") { const cur = focus.open ? fCurrent() : null; pk.before = cur && !cur.opt ? cur.id : null; pk.where = pk.before ? "before" : "end"; }
   $("#pkQ").value = ""; $("#pkTitle").textContent = mode === "today" ? "Add an exercise for today" : mode === "add" ? "Add an exercise" : mode === "swap" ? "Swap " + EX[items().find(it => baseOf(it) === base)[0]].n : "Replace " + EX[base].n;
   $("#pkSub").textContent = mode === "today" ? "Just this workout. You can keep it in the routine afterward." : mode === "add" ? `To ${DAYS[curDay].name}${DAYS[curDay].alt ? " (" + LOCNAME[p.loc] + ")" : ""}` : mode === "swap" ? "Just for today. Logged under the new exercise." : `In your ${DAYS[curDay].name} routine`;
-  $("#picker").hidden = false; document.body.classList.add("picking"); renderPicker();
+  $("#picker").hidden = false; document.body.classList.add("picking"); pageLock("picker", true); renderPicker();
 }
-function closePicker(){ $("#picker").hidden = true; document.body.classList.remove("picking"); pk.mode = null; }
+function closePicker(){ $("#picker").hidden = true; document.body.classList.remove("picking"); pageLock("picker", false); pk.mode = null; }
 function pkPass(k){
   const w = whereOf(k);
   if (!(w === "both" ? (pk.loc.has("gym") || pk.loc.has("home")) : pk.loc.has(w))) return false;
@@ -1991,11 +2002,11 @@ function focusOpen(){
   Object.assign(focus, {open:true, date:curDate, fin:v ? v.fin : [], back:v ? v.back : [], opt:v ? v.opt : false, ended:null});
   // Anything already finished in the list counts as done here.
   fGroups().forEach(g => { if (g.its.every(([k]) => done[k] && done[k].length && done[k].every(Boolean)) && !focus.fin.includes(g.id)) focus.fin.push(g.id); });
-  focusSave(); document.body.classList.add("focusing"); $("#focus").hidden = false; renderExList(); renderTimer(); renderRestBtn();
+  focusSave(); document.body.classList.add("focusing"); pageLock("focus", true); $("#focus").hidden = false; renderExList(); renderTimer(); renderRestBtn();
 }
 function focusClose(){
   $("#fUndo").hidden = true; fUndoSnap = null;
-  focus.open = false; focusSave(); document.body.classList.remove("focusing"); $("#focus").hidden = true;
+  focus.open = false; focusSave(); document.body.classList.remove("focusing"); pageLock("focus", false); $("#focus").hidden = true;
   $("#fBody").innerHTML = ""; renderExList(); renderTimer();
 }
 function renderFocus(group){
@@ -3501,7 +3512,7 @@ renderTimer();
 </script>
 
 <script>
-window.APP_V = 72; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
+window.APP_V = 73; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
 // Check for a new version whenever the app comes back to the screen; reload into it once it's ready
 // (but never in the middle of the one-at-a-time workout view).
 if ("serviceWorker" in navigator) addEventListener("load", () => {
