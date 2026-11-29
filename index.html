@@ -351,6 +351,8 @@ textarea{resize:vertical;line-height:1.4}
 .libgrp h3{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .cxform{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:10px}
 .cxform h3{margin:0}
+.cxchk{display:flex;gap:8px;align-items:center;font-size:14px}
+.cxchk input{width:20px;height:20px}
 .cxform .field{flex:none}
 .cxchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .cxchips button{padding:4px 10px;font-size:13px}
@@ -568,8 +570,12 @@ ul.plain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
           <div class="field"><label class="label" for="cxEq">Main equipment</label><select id="cxEq"></select></div>
           <div class="field"><span class="label">Also uses (optional)</span><div class="cxchips" id="cxEqAlso"></div></div>
           <div class="field"><label class="label" for="cxWhere">Where</label><select id="cxWhere"><option value="auto">Based on the equipment</option><option value="both">Home or gym</option><option value="home">Home only</option><option value="gym">Gym only</option></select></div>
-          <div class="field"><label class="label" for="cxHow">How to do it (optional)</label><textarea id="cxHow" rows="3" placeholder="Setup, cues, anything to watch out for"></textarea></div>
-          <div class="savebar"><button type="submit" class="primary">Save exercise</button><button type="button" class="ghost" id="cxCancel">Cancel</button><span class="toast" id="cxToast" role="status"></span></div>
+          <div class="field" id="cxIncF"><label class="label" for="cxInc">Weight increment, lb (optional)</label><input type="number" id="cxInc" inputmode="decimal" step="0.5" min="0" placeholder="Auto: 2.5 dumbbells, 5 machines"><span class="sub">Used by the − / + buttons and for "go up" suggestions.</span></div>
+          <label class="cxchk"><input type="checkbox" id="cxWopt"> Weight is optional (bodyweight allowed)</label>
+          <div class="field"><label class="label" for="cxHow">How to do it (optional)</label><textarea id="cxHow" rows="3" placeholder="Setup and how to move"></textarea></div>
+          <div class="field"><label class="label" for="cxGrow">Tips for growth (optional)</label><textarea id="cxGrow" rows="2"></textarea></div>
+          <div class="field"><label class="label" for="cxProt">Watch out for (optional)</label><textarea id="cxProt" rows="2"></textarea></div>
+          <div class="savebar"><button type="submit" class="primary">Save exercise</button><button type="button" class="ghost" id="cxCancel">Cancel</button><button type="button" class="ghost danger" id="cxReset" hidden>Reset to original</button><span class="toast" id="cxToast" role="status"></span></div>
         </form>
         <div id="libList"></div>
       </details>
@@ -811,7 +817,7 @@ const EX = {
   tridip:{n:"Triceps press / seated dip machine",k:"lift"}, cablelat:{n:"Cable lateral raise",k:"lift"}, machlat:{n:"Machine lateral raise",k:"lift"},
   revdeck:{n:"Reverse pec deck",k:"lift"}, pecdeck:{n:"Pec deck fly",k:"lift"}, machrow:{n:"Machine row (chest-supported)",k:"lift"},
   hacksq:{n:"Hack squat machine",k:"lift"}, smithsq:{n:"Smith machine squat",k:"lift"}, legext:{n:"Leg extension",k:"lift"},
-  calfpress:{n:"Calf press on the leg press",k:"lift"}, backext:{n:"45° back extension",k:"bw"}, race5k:{n:"5K race (finish time)",k:"min"}, warmjog:{n:"Pre-race warm-up jog",k:"min"}, easyrun:{n:"Easy run (outdoors)",k:"min"},
+  calfpress:{n:"Calf press on the leg press",k:"lift"}, backext:{n:"Back extensions",k:"lift"}, race5k:{n:"5K race (finish time)",k:"min"}, warmjog:{n:"Pre-race warm-up jog",k:"min"}, easyrun:{n:"Easy run (outdoors)",k:"min"},
   dbfly:{n:"Dumbbell chest fly",k:"lift"}, bentrow2:{n:"Bent-over dumbbell row (two-arm)",k:"lift"}, xhammer:{n:"Cross-body hammer curl",k:"lift"},
   frontraise:{n:"Dumbbell front raise",k:"lift"}, revlunge:{n:"Dumbbell reverse lunge",k:"lift"}, reversecurl:{n:"Reverse curl (palms down)",k:"lift"},
   conccurl:{n:"Concentration curl",k:"lift"}, rconccurl:{n:"Reverse-grip concentration curl",k:"lift"}, waiter:{n:"Waiter curl",k:"lift"},
@@ -982,7 +988,7 @@ const FORM = {
   smithsq:["Bar on your upper back, feet slightly in front of the bar, shoulder-width. Sit down until your thighs are about parallel, drive up.","The fixed bar path lets you focus on legs without balancing a barbell.","Set the safety stops just below your lowest point. Knees track over your toes."],
   legext:["Pad on your lower shins, knees lined up with the machine's pivot. Straighten your legs, squeeze your quads a second, lower slowly.","Isolates the quads; good as a finisher or when squat racks are full.","Moderate weight; no kicking the weight up."],
   calfpress:["On the leg press, balls of your feet on the bottom edge of the platform, legs straight but not locked. Press through your toes, then let your heels come back for a stretch.","Pause 2 seconds in the stretch at the bottom.","Keep the safety handles engaged. Weight through the big toe, not rolling outward."],
-  backext:["Hips on the pad, ankles hooked. Lower your upper body forward, then rise until your body is in a straight line.","Squeeze your glutes to come up. Hold a plate at your chest to make it harder.","Don't arch past straight at the top."],
+  backext:["Hips on the pad, ankles hooked. Lower your upper body forward, then rise until your body is in a straight line. To add weight, hug a plate or dumbbell to your chest and log it; leave the weight blank for bodyweight.","Squeeze your glutes to come up. Hold a plate at your chest to make it harder.","Don't arch past straight at the top."],
   clamshell:["Lie on your side, loop band just above your knees, hips and knees bent about 45°, feet together. Keeping your feet touching, lift your top knee as high as you can without your hips rolling back, pause, lower slowly. Switch sides.","Pause 1–2 seconds at the top. Burn in the side of the glute means it's working.","Rest your head on your bottom arm or a pillow so your neck stays relaxed. Keep your top hip stacked over the bottom one; don't roll backward to get more height."],
   hipabd:["Sit with your back against the pad, pads on the outside of your knees. Push your knees apart as far as you can, pause, return slowly.","Lean your torso slightly forward from the hips to hit the upper glutes more. Shapes the upper and side of the butt.","Controlled reps; don't let the stack slam."],
   cablekick:["Ankle strap on a low cable. Face the machine, hold on, slight forward lean. Kick the strapped leg straight back, squeeze your glute at the top, return slowly. Switch sides.","Squeeze for a second at the top; the movement comes from the hip, not the lower back.","Don't arch your lower back to get the leg higher. Stand on your right foot first if the left heel is sore."],
@@ -1125,7 +1131,9 @@ const MUSCLE = {
 const state = { sessions:{}, weights:{}, measures:{}, water:{}, food:{}, mode:"loading" };
 let db = null;
 const LS = "leancut-log-v1";
-function lsLoad(){ try { const v = JSON.parse(localStorage.getItem(LS) || "{}"); state.sessions = v.sessions || {}; state.weights = v.weights || {}; state.measures = v.measures || {}; state.water = v.water || {}; state.food = v.food || {}; } catch(e){} }
+function lsLoad(){ try { const v = JSON.parse(localStorage.getItem(LS) || "{}"); state.sessions = v.sessions || {};
+  // Older logs of back extensions were reps only; give them an empty weight slot.
+  Object.values(state.sessions).forEach(s => { const st = s.sets && s.sets.backext; if (st && st.length && st[0].length === 1) s.sets.backext = st.map(r => ["", r[0]]); }); state.weights = v.weights || {}; state.measures = v.measures || {}; state.water = v.water || {}; state.food = v.food || {}; } catch(e){} }
 function lsSave(){ try { localStorage.setItem(LS, JSON.stringify({sessions:state.sessions, weights:state.weights, measures:state.measures, water:state.water, food:state.food})); } catch(e){} }
 
 function setSync(t){ $("#sync").textContent = t; }
@@ -1370,7 +1378,7 @@ function upInfo(k, n, target){
   if (!rows.length || rows.length < Math.min(n, 3) || !rows.every(r => r[1] >= top)) return null;
   // Only when every set hit the top of the range at the same weight. Dropping weight on a later set means that weight isn't owned yet.
   const ws = rows.map(r => r[0] || 0), w = Math.min(...ws); if (!w || Math.max(...ws) !== w) return null;
-  const inc = perSide(k) ? 5 : HEAVY10.includes(k) ? 10 : 5; // per side: 5 lb a side = 10 lb total
+  const inc = num(EX[k].inc) || (perSide(k) ? 5 : HEAVY10.includes(k) ? 10 : 5); // per side: 5 lb a side = 10 lb total
   if (plan().loc === "home" && w + inc > 25) return {max:true, w};
   return {w, next: w + inc};
 }
@@ -1417,7 +1425,7 @@ function buildDraft(){
 function setsText(k, sets){
   const kind = EX[k].k;
   return sets.filter(r => r.some(v => v !== "" && v != null)).map(r =>
-    kind === "lift" ? `${BAND_NAME[r[0]] || r[0] || 0}${perSide(k) && num(r[0]) ? "/side" : ""}×${r[1] || 0}` : `${r[0]}`).join(", ") + (kind === "lift" ? "" : " " + KUNIT[kind][0]);
+    kind === "lift" ? `${BAND_NAME[r[0]] || r[0] || (WEIGHT_OPTIONAL.includes(k) || EX[k].wopt ? "BW" : 0)}${perSide(k) && num(r[0]) ? "/side" : ""}×${r[1] || 0}` : `${r[0]}`).join(", ") + (kind === "lift" ? "" : " " + KUNIT[kind][0]);
 }
 function addDays(str, n){ const d = pDate(str); d.setDate(d.getDate() + n); return iso(d); }
 function mondayOf(str){ const d = pDate(str); return addDays(str, -((d.getDay() + 6) % 7)); }
@@ -1462,7 +1470,7 @@ function goDate(ds){ if (focus.open) focusClose(); modeSet = false; curDate = ds
 const DB_GYM = ["csrow","incpress","inccurl"];
 function stepOf(k, j){
   const kind = EX[k].k;
-  if (kind === "lift") return j === 0 ? (GYM_ONLY.includes(k) && !DB_GYM.includes(k) ? 5 : 2.5) : 1;
+  if (kind === "lift") return j === 0 ? (num(EX[k].inc) || (GYM_ONLY.includes(k) && !DB_GYM.includes(k) ? 5 : 2.5)) : 1;
   return {bw:1, rounds:1, min:1, time:5}[kind] || 0;
 }
 // Locked: the day's workout is saved with every essential done (tap Edit to change it).
@@ -1766,7 +1774,8 @@ function fillSet(k, i){
   const miss = need.find(j => r[j] === "" || r[j] == null);
   if (miss != null && !focusAfter) focusAfter = `in-${k}-${i}-${miss}`;
 }
-function setReady(k, i){ const r = draft[k][i]; return (EX[k].k === "lift" ? (["pullup","bridge"].includes(k) ? [1] : [0,1]) : [0]).every(j => r[j] !== "" && r[j] != null); }
+const WEIGHT_OPTIONAL = ["pullup","bridge","backext","sbridge"];
+function setReady(k, i){ const r = draft[k][i]; return (EX[k].k === "lift" ? (WEIGHT_OPTIONAL.includes(k) || (EX[k] && EX[k].wopt) ? [1] : [0,1]) : [0]).every(j => r[j] !== "" && r[j] != null); }
 // Blocks of rows that move together (a superset moves as one).
 function planBlocks(x){ const out = []; x.forEach(r => { const L = (r[3] || "").replace(/o/g, ""), last = out[out.length-1]; if (L && last && last.L === L) last.rows.push(r); else out.push({L, opt:/o/.test(r[3] || ""), rows:[r]}); }); return out; }
 function editClick(b){
@@ -3023,7 +3032,7 @@ if (STANDALONE) {
   $("#backupPanel").hidden = false;
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
 }
-function backupData(){ return {app:"lean-cut-log", v:1, exported:new Date().toISOString(), sessions:state.sessions, weights:state.weights, measures:state.measures, water:state.water, food:state.food, hidden:[...hidden], plans:planEdits, rnotes, custom:customEx, sched, dayOv}; }
+function backupData(){ return {app:"lean-cut-log", v:1, exported:new Date().toISOString(), sessions:state.sessions, weights:state.weights, measures:state.measures, water:state.water, food:state.food, hidden:[...hidden], plans:planEdits, rnotes, custom:customEx, exEdits, sched, dayOv}; }
 const markExported = () => { try { localStorage.setItem("leancut-lastexport", today()); } catch(e){} $("#reportExport").hidden = true; $("#reportBanBk").hidden = true; };
 $("#reportExport") && $("#reportExport").addEventListener("click", () => $("#bkExport").click());
 $("#bkExport").addEventListener("click", async () => {
@@ -3046,6 +3055,7 @@ $("#bkImport").addEventListener("change", async e => {
     ["sessions","weights","measures","water","food"].forEach(k => { if (d[k] && typeof d[k] === "object") { Object.assign(state[k], d[k]); n += Object.keys(d[k]).length; } });
     if (Array.isArray(d.hidden)) { d.hidden.forEach(k => hidden.add(k)); hiddenSave(); }
     if (d.plans && typeof d.plans === "object") { Object.assign(planEdits, d.plans); planEditsSave(); }
+    if (d.exEdits && typeof d.exEdits === "object") { Object.assign(exEdits, d.exEdits); try { localStorage.setItem(EXEK, JSON.stringify(exEdits)); } catch(e){} Object.entries(d.exEdits).forEach(([k, c]) => { try { if (EX[k]) applyEdit(k, c); } catch(e){} }); }
     if (Array.isArray(d.sched) && d.sched.length === 7) sched = d.sched;
     if (d.dayOv && typeof d.dayOv === "object") Object.assign(dayOv, d.dayOv);
     schedSave();
@@ -3392,7 +3402,7 @@ function renderLib(){
       .sort((a,b) => EX[a].n.localeCompare(EX[b].n));
     if (!ks.length) return "";
     return `<div class="libgrp"><h3>${LIB_NAME[g]}</h3>${ks.map(k => { const off = hidden.has(k);
-      return `<div class="librow ${off ? "off" : ""}"><div class="lt"><b>${esc(EX[k].n)}${EX[k].custom ? `<span class="mine">YOURS</span>` : ""}</b><span>${esc(MUSCLE[k] || "")} · ${esc(eqText(k))} · ${WHERE_TXT[whereOf(k)]}${inAnyPlan(k) ? " · in your plan" : ""}</span></div>${EX[k].custom ? `<button type="button" class="ghost" data-cxedit="${k}" style="min-width:0">Edit</button>` : ""}<button type="button" data-lib="${k}" aria-pressed="${!off}" aria-label="${esc(EX[k].n)}: ${off ? "removed, tap to add back" : "on, tap to remove"}">${off ? "Add back" : "✓ On"}</button></div>`; }).join("")}</div>`;
+      return `<div class="librow ${off ? "off" : ""}"><div class="lt"><b>${esc(EX[k].n)}${EX[k].custom ? `<span class="mine">YOURS</span>` : exEdits[k] ? `<span class="mine">EDITED</span>` : ""}</b><span>${esc(MUSCLE[k] || "")} · ${esc(eqText(k))} · ${WHERE_TXT[whereOf(k)]}${inAnyPlan(k) ? " · in your plan" : ""}</span></div><button type="button" class="ghost" data-cxedit="${k}" style="min-width:0">Edit</button><button type="button" data-lib="${k}" aria-pressed="${!off}" aria-label="${esc(EX[k].n)}: ${off ? "removed, tap to add back" : "on, tap to remove"}">${off ? "Add back" : "✓ On"}</button></div>`; }).join("")}</div>`;
   }).join("") || `<p class="empty">No exercises match.</p>`;
 }
 $("#libQ").addEventListener("input", renderLib);
@@ -3475,7 +3485,31 @@ function applyCustom(k, c){
   [HOME_ONLY, GYM_ONLY].forEach(list => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); });
   if (w === "home") HOME_ONLY.push(k); if (w === "gym") GYM_ONLY.push(k);
 }
-Object.entries(customEx).forEach(([k, c]) => { try { applyCustom(k, c); } catch(e){} });
+Object.entries(customEx).forEach(([k, c]) => { try { applyCustom(k, c); EX[k].inc = c.inc || undefined; EX[k].wopt = !!c.wopt; FORM[k] = [c.how || "", c.grow || "", c.prot || ""]; } catch(e){} });
+// Your edits to built-in exercises (name, muscles, equipment, where, increment, notes). Originals are kept for "Reset".
+const EXEK = "leancut-exedits";
+let exEdits = (() => { try { return JSON.parse(localStorage.getItem(EXEK) || "{}") || {}; } catch(e){ return {}; } })();
+const ORIG = {};
+const formText = f => typeof f === "string" ? f : f && f.lead ? f.lead + "\n" + f.items.map(x => "• " + x).join("\n") : "";
+function snapOrig(k){ if (ORIG[k] || !EX[k]) return; ORIG[k] = {ex:{...EX[k], m:[...(EX[k].m || [])], eq:[...(EX[k].eq || [])]}, muscle:MUSCLE[k], form:FORM[k] ? [...FORM[k]] : ["","",""], where:whereOf(k)}; }
+function applyEdit(k, c){
+  snapOrig(k); const o = ORIG[k];
+  const m = [c.m, ...(c.also || []).filter(x => x !== c.m)], eq = [c.eq, ...(c.eqAlso || []).filter(x => x !== c.eq)];
+  EX[k] = {...o.ex, n:c.n || o.ex.n, m, eq, inc:c.inc || undefined, wopt:!!c.wopt};
+  MUSCLE[k] = c.muscleTxt || m.map(x => LIB_NAME[x] || x).join(" · ");
+  FORM[k] = [c.how != null ? c.how : o.form[0], c.grow != null ? c.grow : o.form[1], c.prot != null ? c.prot : o.form[2]];
+  const w = c.where && c.where !== "auto" ? c.where : o.where;
+  [HOME_ONLY, GYM_ONLY].forEach(list => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); });
+  if (w === "home") HOME_ONLY.push(k); if (w === "gym") GYM_ONLY.push(k);
+}
+function resetEdit(k){
+  const o = ORIG[k]; if (!o) return; EX[k] = {...o.ex}; MUSCLE[k] = o.muscle; FORM[k] = o.form;
+  [HOME_ONLY, GYM_ONLY].forEach(list => { const i = list.indexOf(k); if (i >= 0) list.splice(i, 1); });
+  if (o.where === "home") HOME_ONLY.push(k); if (o.where === "gym") GYM_ONLY.push(k);
+  delete exEdits[k]; try { localStorage.setItem(EXEK, JSON.stringify(exEdits)); } catch(e){}
+}
+Object.entries(exEdits).forEach(([k, c]) => { try { if (EX[k]) applyEdit(k, c); } catch(e){} });
+
 function customSave(){ try { localStorage.setItem(CXK, JSON.stringify(customEx)); } catch(e){} }
 let cxEditing = null, cxAlso = new Set(), cxEqAlso = new Set();
 const CX_MUSCLES = LIB_ORDER.filter(g => g !== "daily");
@@ -3485,18 +3519,25 @@ function cxChips(){
   $("#cxEqAlso").innerHTML = Object.keys(EQ_NAME).filter(q => q !== eq && !["none","bw"].includes(q)).map(q => `<button type="button" data-cxq="${q}" aria-pressed="${cxEqAlso.has(q)}">${EQ_NAME[q]}</button>`).join("");
 }
 function cxOpen(k){
-  cxEditing = k || null; const c = k ? customEx[k] : null;
+  cxEditing = k || null;
+  const isCustom = !k || !!customEx[k];
+  const c = !k ? null : customEx[k] || {n:EX[k].n, k:EX[k].k, m:(EX[k].m || [])[0], also:(EX[k].m || []).slice(1), eq:(EX[k].eq || [])[0], eqAlso:(EX[k].eq || []).slice(1), where:whereOf(k), inc:EX[k].inc || "", wopt:!!EX[k].wopt || WEIGHT_OPTIONAL.includes(k), how:formText((FORM[k] || [])[0]), grow:(FORM[k] || [])[1] || "", prot:(FORM[k] || [])[2] || ""};
   $("#cxMain").innerHTML = CX_MUSCLES.map(g => `<option value="${g}">${LIB_NAME[g]}</option>`).join("");
   $("#cxEq").innerHTML = Object.keys(EQ_NAME).map(q => `<option value="${q}">${EQ_NAME[q]}</option>`).join("");
   $("#cxTitle").textContent = c ? "Edit exercise" : "New exercise";
   $("#cxName").value = c ? c.n : ""; $("#cxKind").value = c ? c.k : "lift"; $("#cxMain").value = c ? c.m : "biceps";
   $("#cxEq").value = c ? c.eq : "db"; $("#cxWhere").value = c ? (c.where || "auto") : "auto"; $("#cxHow").value = c ? (c.how || "") : "";
+  $("#cxGrow").value = c ? (c.grow || "") : ""; $("#cxProt").value = c ? (c.prot || "") : ""; $("#cxInc").value = c && c.inc ? c.inc : ""; $("#cxWopt").checked = !!(c && c.wopt);
+  const logged = k && sortedSessions().some(([,s]) => s.sets && s.sets[k]);
+  $("#cxKind").disabled = !!logged; $("#cxKind").title = logged ? "Already logged, so the type stays the same" : "";
+  $("#cxReset").hidden = !(k && !isCustom && exEdits[k]);
   cxAlso = new Set(c ? c.also || [] : []); cxEqAlso = new Set(c ? c.eqAlso || [] : []);
   $("#cxForm").hidden = false; $("#cxNew").hidden = true; cxChips(); $("#cxName").focus();
 }
 function cxClose(){ $("#cxForm").hidden = true; $("#cxNew").hidden = false; cxEditing = null; }
 $("#cxNew").addEventListener("click", () => cxOpen());
 $("#cxCancel").addEventListener("click", cxClose);
+$("#cxReset").addEventListener("click", () => { const k = cxEditing; if (!k) return; resetEdit(k); cxClose(); renderLib(); renderExList(); toast($("#bkToast"), ""); });
 $("#cxMain").addEventListener("change", () => { cxAlso.delete($("#cxMain").value); cxChips(); });
 $("#cxEq").addEventListener("change", () => { cxEqAlso.delete($("#cxEq").value); cxChips(); });
 $("#cxForm").addEventListener("click", e => {
@@ -3508,9 +3549,18 @@ $("#cxForm").addEventListener("submit", e => {
   const n = $("#cxName").value.trim(); if (!n) { $("#cxName").focus(); return; }
   if (!cxEditing && Object.values(EX).some(x => x.n.toLowerCase() === n.toLowerCase())) { toast($("#cxToast"), "There's already an exercise with that name.", true); return; }
   const k = cxEditing || "cx" + Date.now().toString(36);
-  const c = {n, k:$("#cxKind").value, m:$("#cxMain").value, also:[...cxAlso], eq:$("#cxEq").value, eqAlso:[...cxEqAlso], where:$("#cxWhere").value, how:$("#cxHow").value.trim()};
+  const c = {n, k:$("#cxKind").value, m:$("#cxMain").value, also:[...cxAlso], eq:$("#cxEq").value, eqAlso:[...cxEqAlso], where:$("#cxWhere").value, how:$("#cxHow").value.trim(),
+    grow:$("#cxGrow").value.trim(), prot:$("#cxProt").value.trim(), inc:num($("#cxInc").value) || "", wopt:$("#cxWopt").checked};
+  if (cxEditing && !customEx[cxEditing]) { // a built-in exercise
+    const k0 = cxEditing; snapOrig(k0); const o = ORIG[k0];
+    if (c.how === formText(o.form[0]).trim()) c.how = null; if (c.grow === (o.form[1] || "").trim()) c.grow = null; if (c.prot === (o.form[2] || "").trim()) c.prot = null;
+    if (c.where === o.where) c.where = "auto";
+    delete c.k; exEdits[k0] = c; try { localStorage.setItem(EXEK, JSON.stringify(exEdits)); } catch(e){}
+    applyEdit(k0, c); cxClose(); feedback(false); renderLib(); renderProgress && renderProgress(); renderExList();
+    const row = document.querySelector(`[data-lib="${k0}"]`); if (row) row.scrollIntoView({block:"center", behavior:"smooth"}); return;
+  }
   if (cxEditing && customEx[k] && customEx[k].k !== c.k && sortedSessions().some(([,s]) => s.sets && s.sets[k])) c.k = customEx[k].k; // keep logged data readable
-  customEx[k] = c; customSave(); applyCustom(k, c); cxClose(); feedback(false);
+  customEx[k] = c; customSave(); applyCustom(k, c); EX[k].inc = c.inc || undefined; EX[k].wopt = !!c.wopt; FORM[k] = [c.how || "", c.grow || "", c.prot || ""]; cxClose(); feedback(false);
   if (cxReturn && cxReturn.date === curDate) { const r = cxReturn; cxReturn = null; location.hash = "log"; setTimeout(() => { addToday(k, r.where, r.before); if (r.focus) focusOpen(); }, 60); return; }
   $("#libQ").value = ""; libEq = ""; renderLib(); renderProgress && renderProgress();
   const row = document.querySelector(`[data-lib="${k}"]`); if (row) row.scrollIntoView({block:"center", behavior:"smooth"});
@@ -3526,7 +3576,7 @@ renderTimer();
 </script>
 
 <script>
-window.APP_V = 74; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
+window.APP_V = 78; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
 // Check for a new version whenever the app comes back to the screen; reload into it once it's ready
 // (but never in the middle of the one-at-a-time workout view).
 if ("serviceWorker" in navigator) addEventListener("load", () => {
