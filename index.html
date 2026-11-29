@@ -325,6 +325,10 @@ textarea{resize:vertical;line-height:1.4}
 .modebar > span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .modebar button{flex:none}
 .modebar.edit{background:color-mix(in srgb, var(--accent) 10%, transparent);border:1px solid var(--accent);border-radius:12px;padding:10px 12px}
+.reordering .exedit .exnote,.reordering .exedit .ex-foot,.reordering .exedit .last,.reordering .exedit .swapbox,.reordering .exedit .lastnote,.reordering .exedit .upb,.reordering .exedit .mus,.reordering .exedit label.edgrp,.reordering .exedit .edrow .edgrp:not(:first-child),.reordering .exedit .edgrp [data-mv],.reordering .sshead .sub,.reordering .sssplit{display:none!important}
+.reordering .exedit{padding:6px 0}
+.dragh{cursor:grab;touch-action:none;font-size:18px!important;padding:4px 10px!important}
+[data-blk].dragging{position:relative;z-index:5;box-shadow:0 10px 30px rgba(0,0,0,.25);background:var(--surface);border-radius:12px;opacity:.95}
 .edrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:8px}
 .edgrp{display:flex;align-items:center;gap:6px}
 .edgrp button{padding:4px 12px;font-size:16px}
@@ -1661,7 +1665,7 @@ function planCard(it){
   const choices = ed ? (swapChoices(it) || []).filter(a => a !== base) : [], prim = (EX[base].m || [])[0], rn = rnoteOf(base);
   const swapHtml = ed && swapOpen === base && choices.length ? `<div class="swapbox"><span class="label">Replace in this routine with another ${esc(MUSCLE_NAME[prim] || "")} exercise</span>${choices.slice(0, swapAll === base ? 999 : 6).map(a => `<button type="button" data-epick="${base}" data-alt="${a}"><b>${esc(EX[a].n)}</b><span class="sub">${esc(MUSCLE[a] || "")} · ${WHERE_TXT[whereOf(a)]}</span></button>`).join("")}${choices.length > 6 && swapAll !== base ? `<button type="button" class="ghost" data-swapall="${base}">Show all ${choices.length} options</button>` : ""}</div>` : "";
   const edHtml = !ed ? "" : `<div class="edrow">
-      <span class="edgrp"><button type="button" class="ghost" data-mv="-1" data-k="${base}" aria-label="Move ${esc(e.n)} up">↑</button><button type="button" class="ghost" data-mv="1" data-k="${base}" aria-label="Move ${esc(e.n)} down">↓</button></span>
+      <span class="edgrp"><button type="button" class="ghost dragh" data-dragh="${base}" aria-label="Drag ${esc(e.n)} to reorder">⠿</button><button type="button" class="ghost" data-mv="-1" data-k="${base}" aria-label="Move ${esc(e.n)} up">↑</button><button type="button" class="ghost" data-mv="1" data-k="${base}" aria-label="Move ${esc(e.n)} down">↓</button></span>
       <span class="edgrp"><span class="label">Sets</span><button type="button" class="ghost" data-es="-1" data-k="${base}" aria-label="One set fewer">−</button><b class="num">${n}</b><button type="button" class="ghost" data-es="1" data-k="${base}" aria-label="One set more">+</button></span>
       <label class="edgrp"><span class="label">Target</span><input type="text" class="etgt" data-et="${base}" value="${esc(target)}" aria-label="Target for ${esc(e.n)}"></label>
     </div>
@@ -1683,9 +1687,10 @@ function renderExList(){
   $("#routineBox").hidden = mode !== "edit";
   if (mode !== "run") {
     const its = itemsOf(plan(), {}), ess = its.filter(it => !isOpt(it)), opt = its.filter(isOpt), openSet = new Set([...document.querySelectorAll("#exList details[open]")].map(d => d.id));
-    const grp = list => { let out = "", i = 0; while (i < list.length) { const L = pairOf(list[i]); if (!L) { out += planCard(list[i]); i++; continue; }
+    const blk = it => `data-blk="${baseOf(it)}" data-sec="${isOpt(it) ? "o" : "m"}"`;
+    const grp = list => { let out = "", i = 0; while (i < list.length) { const L = pairOf(list[i]); if (!L) { out += planCard(list[i]).replace('<div class="ex ', `<div ${blk(list[i])} class="ex `); i++; continue; }
       const g = []; while (i < list.length && pairOf(list[i]) === L) { g.push(Object.assign(list[i].slice(), {_n: g.length + 1})); i++; }
-      out += `<div class="ss"><div class="sshead"><span class="pair">${L}</span><b>Superset ${L}</b>${mode === "edit" ? `<button type="button" class="ghost sssplit" data-esplit="${L}">↔ Split for good</button>` : ""}</div>${g.map(planCard).join("")}</div>`; } return out; };
+      out += `<div class="ss" ${blk(g[0])}><div class="sshead"><span class="pair">${L}</span><b>Superset ${L}</b>${mode === "edit" ? `<button type="button" class="ghost sssplit" data-esplit="${L}">↔ Split for good</button>` : ""}</div>${g.map(planCard).join("")}</div>`; } return out; };
     const head = mode === "edit"
       ? `<div class="modebar edit"><span><b>✎ Editing ${DAYS[curDay].name}${DAYS[curDay].alt ? " (" + LOCNAME[plan().loc] + ")" : ""}</b><span class="sub">Changes are saved as you go.</span></span><button type="button" class="primary" data-mode="done">✓ Done</button></div>`
       : `<div class="modebar"><span class="sub">Viewing the routine. Start or log a workout to fill in sets.</span><button type="button" class="ghost" data-mode="edit">✎ Edit routine</button></div>`;
@@ -1776,6 +1781,53 @@ function fillSet(k, i){
 }
 const WEIGHT_OPTIONAL = ["pullup","bridge","backext","sbridge"];
 function setReady(k, i){ const r = draft[k][i]; return (EX[k].k === "lift" ? (WEIGHT_OPTIONAL.includes(k) || (EX[k] && EX[k].wopt) ? [1] : [0,1]) : [0]).every(j => r[j] !== "" && r[j] != null); }
+/* ---------- drag and drop to reorder (Edit routine) ---------- */
+// Grab the ⠿ handle and drag; a superset moves as one block. Blocks stay within their section (main / if you have time).
+(() => {
+  let drag = null;
+  const list = () => $("#exList");
+  list().addEventListener("pointerdown", e => {
+    const h = e.target.closest("[data-dragh]"); if (!h || mode !== "edit") return;
+    const el = h.closest("[data-blk]"); if (!el) return;
+    e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch(err){}
+    const r = el.getBoundingClientRect();
+    drag = {el, h, pid:e.pointerId, sec:el.dataset.sec, startY:e.clientY, off:0, raf:null, lastY:e.clientY};
+    // Collapse every card to its title while dragging so things are short and easy to move; keep the grabbed card under the finger.
+    const hy0 = h.getBoundingClientRect().top; list().classList.add("reordering");
+    window.scrollBy(0, h.getBoundingClientRect().top - hy0);
+    el.classList.add("dragging"); buzz(false);
+  });
+  const sibs = () => [...list().querySelectorAll(`[data-blk][data-sec="${drag.sec}"]`)].filter(x => x !== drag.el && x.parentElement === drag.el.parentElement);
+  const move = y => {
+    if (!drag) return;
+    drag.lastY = y;
+    const el = drag.el; el.style.transform = `translateY(${y - drag.startY}px)`;
+    const mid = el.getBoundingClientRect().top + el.offsetHeight / 2;
+    for (const s2 of sibs()) {
+      const r = s2.getBoundingClientRect(), smid = r.top + r.height / 2;
+      const before = el.compareDocumentPosition(s2) & Node.DOCUMENT_POSITION_PRECEDING;
+      if (before && mid < smid) { const h0 = el.getBoundingClientRect().top; s2.before(el); drag.startY += el.getBoundingClientRect().top - h0; el.style.transform = `translateY(${y - drag.startY}px)`; buzz(false); break; }
+      if (!before && mid > smid) { const h0 = el.getBoundingClientRect().top; s2.after(el); drag.startY += el.getBoundingClientRect().top - h0; el.style.transform = `translateY(${y - drag.startY}px)`; buzz(false); break; }
+    }
+  };
+  // Scroll the page when dragging near the top or bottom edge.
+  const edge = () => { if (!drag) return; const y = drag.lastY, H = innerHeight, d = y < 90 ? -12 : y > H - 140 ? 12 : 0;
+    if (d) { window.scrollBy(0, d); drag.startY -= d; move(y); } drag.raf = requestAnimationFrame(edge); };
+  document.addEventListener("pointermove", e => { if (!drag || e.pointerId !== drag.pid) return; e.preventDefault(); move(e.clientY); if (!drag.raf) drag.raf = requestAnimationFrame(edge); }, {passive:false});
+  const end = e => {
+    if (!drag || (e && e.pointerId !== drag.pid)) return;
+    const d = drag; drag = null; cancelAnimationFrame(d.raf); d.el.classList.remove("dragging"); d.el.style.transform = ""; list().classList.remove("reordering");
+    const order = [...list().querySelectorAll("[data-blk]")].map(x => x.dataset.blk);
+    editPlan(x => { const bl = planBlocks(x), byId = {}; bl.forEach(B => { byId[B.rows[0][0]] = B; });
+      const used = new Set(), out = [];
+      order.forEach(id => { const B = byId[id] || bl.find(B => B.rows.some(r => r[0] === id)); if (B && !used.has(B)) { used.add(B); out.push(B); } });
+      bl.forEach(B => { if (!used.has(B)) out.push(B); });
+      const main = out.filter(B => !B.opt), opt = out.filter(B => B.opt);
+      x.splice(0, x.length, ...main.flatMap(B => B.rows), ...opt.flatMap(B => B.rows)); });
+    feedback(false);
+  };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+})();
 // Blocks of rows that move together (a superset moves as one).
 function planBlocks(x){ const out = []; x.forEach(r => { const L = (r[3] || "").replace(/o/g, ""), last = out[out.length-1]; if (L && last && last.L === L) last.rows.push(r); else out.push({L, opt:/o/.test(r[3] || ""), rows:[r]}); }); return out; }
 function editClick(b){
@@ -3473,6 +3525,18 @@ GYM_LIB.forEach(([k, n, kind, m, eq, where, form, anim]) => {
 });
 ["ctwist","ctwistd","cside","mrot"].forEach(k => CORE_KEYS.push(k));
 
+// Race week fix: Thursday Dec 3 was set up before the gym routines changed (and before some exercises loaded),
+// so rebuild it from the current Full Body C with the lighter legs and short run.
+(() => {
+  const KEY = "leancut-race-thu-v2"; try { if (localStorage.getItem(KEY)) return; } catch(e){ return; }
+  if (today() <= "2026-12-03") ["gym","home"].forEach(loc => {
+    const p = basePlan("thu", loc); if (p.loc !== loc) return;
+    const x = (planEdits["thu-" + loc] || p.x).filter(r => EX[r[0]]).map(r => r.slice(0, 4));
+    x.forEach(r => { if (["quads","hamstrings","glutes"].includes((EX[r[0]].m || [])[0]) && r[1] > 2) r[1] = 2; if (r[0] === "run") r[2] = "15 min easy (taper)"; });
+    planEdits["2026-12-03|thu-" + loc] = x;
+  });
+  try { localStorage.setItem(PK, JSON.stringify(planEdits)); localStorage.setItem(KEY, "1"); } catch(e){}
+})();
 /* ---------- your own exercises ---------- */
 const CXK = "leancut-custom";
 let customEx = (() => { try { return JSON.parse(localStorage.getItem(CXK) || "{}") || {}; } catch(e){ return {}; } })();
@@ -3576,7 +3640,7 @@ renderTimer();
 </script>
 
 <script>
-window.APP_V = 78; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
+window.APP_V = 81; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
 // Check for a new version whenever the app comes back to the screen; reload into it once it's ready
 // (but never in the middle of the one-at-a-time workout view).
 if ("serviceWorker" in navigator) addEventListener("load", () => {
