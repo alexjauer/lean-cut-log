@@ -3537,6 +3537,23 @@ GYM_LIB.forEach(([k, n, kind, m, eq, where, form, anim]) => {
   });
   try { localStorage.setItem(PK, JSON.stringify(planEdits)); localStorage.setItem(KEY, "1"); } catch(e){}
 })();
+// Race week tweaks (5K on Sat Dec 5): lighter legs Tue, strides Thu, gentle Fri, easy legs Sun. Dates only.
+(() => {
+  const KEY = "leancut-race-week-v3"; try { if (localStorage.getItem(KEY)) return; } catch(e){ return; }
+  const legs = r => ["quads","hamstrings","glutes"].includes((EX[r[0]].m || [])[0]);
+  const base = (day, loc) => { const p = basePlan(day, loc); if (p.loc !== loc) return null; const k = "2026-12-03|" + day + "-" + loc; return (planEdits[day + "-" + loc] || p.x).filter(r => EX[r[0]]).map(r => r.slice(0, 4)); };
+  const put = (ds, day, loc, fn) => { if (ds < today()) return; const cur = planEdits[ds + "|" + day + "-" + loc]; const x = cur ? cur.filter(r => EX[r[0]]).map(r => r.slice(0, 4)) : base(day, loc); if (!x) return; fn(x); planEdits[ds + "|" + day + "-" + loc] = x; };
+  ["gym","home"].forEach(loc => put("2026-12-01", "tue", loc, x => {
+    x.forEach(r => { if (legs(r) && r[1] > 2) { r[1] = 2; r[2] = String(r[2]).replace(/,? ?stop.*$/, "") + ", stop 2–3 reps short"; } });
+    for (let i = x.length - 1; i >= 0; i--) { if ((EX[x[i][0]].m || [])[0] === "calves") x.splice(i, 1); }
+    const c = x.findIndex(r => ["incwalk","walk"].includes(r[0])); const row = ["easyrun", 1, "15 min easy", "o"];
+    if (c >= 0) x.splice(c, 1, row); else x.push(row);
+  }));
+  ["gym","home"].forEach(loc => put("2026-12-03", "thu", loc, x => { x.forEach(r => { if (r[0] === "run") r[2] = "15 min easy + 3–4 × 20-sec strides near the end"; }); }));
+  put("2026-12-04", "sun", "rest", x => { x.forEach(r => { if (r[0] === "walk") r[2] = "15–20 min max, easy"; if (["bandankle","bandevert"].includes(r[0])) r[2] += " (light band)"; }); });
+  ["gym","home"].forEach(loc => put("2026-12-06", "mon", loc, x => { x.forEach(r => { if (legs(r) && r[1] > 2) r[1] = 2; }); }));
+  try { localStorage.setItem(PK, JSON.stringify(planEdits)); localStorage.setItem(KEY, "1"); } catch(e){}
+})();
 /* ---------- your own exercises ---------- */
 const CXK = "leancut-custom";
 let customEx = (() => { try { return JSON.parse(localStorage.getItem(CXK) || "{}") || {}; } catch(e){ return {}; } })();
@@ -3640,7 +3657,7 @@ renderTimer();
 </script>
 
 <script>
-window.APP_V = 81; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
+window.APP_V = 82; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
 // Check for a new version whenever the app comes back to the screen; reload into it once it's ready
 // (but never in the middle of the one-at-a-time workout view).
 if ("serviceWorker" in navigator) addEventListener("load", () => {
