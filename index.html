@@ -102,6 +102,10 @@ body.picking{overflow:hidden}
 .pklist button.pkit span{font-size:12px;color:var(--muted)}
 .formfig.nofig{justify-content:center}
 .formfig.nofig .bmap{max-width:200px;margin:0 auto}
+.restsel{border:0;background:transparent;color:var(--accent);font:600 14px var(--f-body);padding:6px 4px;-webkit-appearance:none;appearance:none;text-align:right}
+.rtnew .field{flex:none}
+.rtnew{margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.rname{font:700 16px var(--f-body);padding:4px 8px;width:100%;max-width:260px}
 .pkrowx{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}
 .pkrowx .pkit{flex:1;min-width:0;margin-bottom:0!important}
 .pkinfo{flex:none;width:44px;padding:0;font-size:18px}
@@ -767,7 +771,7 @@ ul.plain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
   <div class="fhead">
     <button type="button" class="ghost" id="fClose">☰ List</button>
     <div class="fprog"><b id="fCount"></b><div class="fdots" id="fDots" aria-hidden="true"></div></div>
-    <span class="fhr"><button type="button" class="ghost" id="fAddEx" aria-label="Add an exercise">＋ Add</button><button type="button" class="ghost" id="fRest"></button></span>
+    <span class="fhr"><button type="button" class="ghost" id="fAddEx" aria-label="Add an exercise">＋ Add</button><select id="fRest" class="restsel" aria-label="Rest timer between sets"><option value="0">Rest off</option><option value="30">Rest 30s</option><option value="45">Rest 45s</option><option value="60">Rest 60s</option><option value="90">Rest 90s</option><option value="120">Rest 2 min</option><option value="180">Rest 3 min</option></select></span>
   </div>
   <div class="fbody" id="fBody"></div>
   <div class="ffoot" id="fFoot">
@@ -941,6 +945,13 @@ const DAYS = {
   race:{name:"5K race day", t:"Race", loc:"rest", d:"5K race · 9:15 start, check in 8:00 · no lifting", x:[["heelwarm",1,"4 min"],["warmjog",1,"5–10 min easy + 3 short pickups"],["race5k",1,"5K"],["walk",1,"10 min cool-down"],["calfstretch",2,"30 sec each, both legs"]]},
   sun:{name:"Rest + rehab", t:"Sun", loc:"rest", d:"Rest · heel rehab + easy walk · meal prep", x:[["mobility",1,"10 min"],["calfstretch",2,"30 sec each, both legs"],["anklealpha",2,"1 alphabet"],["shortfoot",2,"15"],["bandankle",2,"12 each direction"],["bandevert",2,"12, 2-sec hold"],["balance",3,"30 sec"],["tibraise",2,"15"],["chintuck",2,"10, 5-sec hold"],["walk",1,"20 min, easy","o"]]}
 };
+// Routines you create (e.g. "Full Body Circuit A"); they can go on any day like the built-in ones.
+const RTK = "leancut-routines";
+let myRoutines = (() => { try { return JSON.parse(localStorage.getItem(RTK) || "{}") || {}; } catch(e){ return {}; } })();
+function routinesSave(){ try { localStorage.setItem(RTK, JSON.stringify(myRoutines)); } catch(e){} }
+const ownRoutine = k => !!myRoutines[k];
+function registerRoutine(id, r){ DAYS[id] = {name:r.name, t:"", loc:r.loc, d:`${r.name} · ${r.loc === "rest" ? "no lifting" : r.loc}`, x:r.x || [], mine:true}; }
+Object.entries(myRoutines).forEach(([id, r]) => { try { registerRoutine(id, r); } catch(e){} });
 const KUNIT = {steps:["steps"],lift:["lb","reps"],bw:["reps"],time:["sec"],min:["min"],rounds:["rounds"]};
 const START_W = 180, GOAL_W = 165;
 const WRANGES = [["14","2 wk"],["30","1 mo"],["90","3 mo"],["all","All"]];
@@ -961,11 +972,12 @@ let dayOv = (() => { try { return JSON.parse(localStorage.getItem(DOK) || "{}") 
 function schedSave(){ try { localStorage.setItem(SCK, JSON.stringify(sched)); localStorage.setItem(DOK, JSON.stringify(dayOv)); } catch(e){} }
 const wdIdx = s => (pDate(s).getDay() + 6) % 7; // Mon = 0
 const WDS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], WDL = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const shortOf = k => SHORT[k] || (DAYS[k] ? DAYS[k].name.split(/\s+/).map(w => w[0]).join("").slice(0, 4).toUpperCase() : "?");
 const SHORT = {race:"5K", mon:"A", tue:"B", wed:"Rec", thu:"C", fri:"D", sat:"Arms", sun:"Rest"};
 // A day you already logged keeps the workout you logged; otherwise a one-off change, then the weekly plan.
 function dayForDate(s){
   if (typeof state !== "undefined" && state.sessions) { const id = Object.keys(state.sessions).find(id => id.startsWith(s + "_")); if (id) return state.sessions[id].day; }
-  return dayOv[s] && DAYS[dayOv[s]] ? dayOv[s] : sched[wdIdx(s)];
+  const w = wdIdx(s); return dayOv[s] && DAYS[dayOv[s]] ? dayOv[s] : DAYS[sched[w]] ? sched[w] : SCHED_DEFAULT[w];
 }
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
 const fmt = (n, d=0) => n == null ? "–" : (Math.round(n*10**d)/10**d).toLocaleString(undefined,{maximumFractionDigits:d});
@@ -1362,6 +1374,8 @@ function dayTime(){
 }
 
 function sortedSessions(){ return Object.entries(state.sessions).sort((a,b) => (b[1].date+b[0]).localeCompare(a[1].date+a[0])); }
+// The most recent note you left on this exercise, in any routine.
+function lastNote(k){ for (const [id, s] of sortedSessions()) { if (id === sid() || s.date > curDate) continue; const n = s.notes && s.notes[k]; if (n) return {date:s.date, day:s.day, note:n}; } return null; }
 function lastFor(key, beforeDate){
   // Prefer the last time this same workout (day + gym/home) was done; fall back to any day with this exercise.
   let any = null; const loc = plan().loc;
@@ -1445,7 +1459,7 @@ function renderDayPick(){
   $("#wkToday").hidden = dates.includes(t) && curDate === t;
   $("#dayPick").innerHTML = dates.map(ds => {
     const k = dayForDate(ds);
-    return `<button type="button" data-date="${ds}" aria-pressed="${ds===curDate}" class="${ds===t?"today":""}" aria-label="${WDS[wdIdx(ds)]} ${fDate(ds)}, ${DAYS[k].name}${loggedDates.has(ds)?", logged":""}"><span class="dw">${WDS[wdIdx(ds)]}</span><span class="dn">${pDate(ds).getDate()}</span><span class="tg ${DAYS[k].loc === "rest" ? "rest" : ""}">${SHORT[k]}</span><span class="dot ${loggedDates.has(ds)?"on":""}"></span></button>`;
+    return `<button type="button" data-date="${ds}" aria-pressed="${ds===curDate}" class="${ds===t?"today":""}" aria-label="${WDS[wdIdx(ds)]} ${fDate(ds)}, ${DAYS[k].name}${loggedDates.has(ds)?", logged":""}"><span class="dw">${WDS[wdIdx(ds)]}</span><span class="dn">${pDate(ds).getDate()}</span><span class="tg ${DAYS[k].loc === "rest" ? "rest" : ""}">${shortOf(k)}</span><span class="dot ${loggedDates.has(ds)?"on":""}"></span></button>`;
   }).join("");
   $("#dayDesc").innerHTML = `${esc(pDate(curDate).toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}))} · <b>${esc(DAYS[curDay].name)}</b> · ${esc(p.d.split(" · ").slice(1).join(" · "))} <button type="button" class="ghost chday" id="chDay" aria-expanded="${!$("#dayBox").hidden}">⇄ Change</button><br><span class="timechip">⏱ ${esc(dayTime())}</span> <span class="timechip donechip" id="doneChip"></span>`;
   $("#locPick").hidden = !D.alt;
@@ -1456,16 +1470,36 @@ function renderDayBox(){
   const box = $("#dayBox"); if (box.hidden) return;
   const wd = wdIdx(curDate), logged = Object.keys(state.sessions).some(id => id.startsWith(curDate + "_"));
   if (logged) { box.innerHTML = `<p class="sub">This day is already logged as ${esc(DAYS[curDay].name)}. Delete that workout first to change it.</p>`; return; }
-  const cur = curDay, keys = ["mon","tue","thu","fri","sat","wed","sun"];
+  const cur = curDay, keys = ["mon","tue","thu","fri","sat","wed","sun", ...Object.keys(myRoutines)];
   box.innerHTML = `<div class="locpick"><span class="label">Change</span><button type="button" data-dscope="date" aria-pressed="${dayScope === "date"}">Just ${esc(fDate(curDate))}</button><button type="button" data-dscope="week" aria-pressed="${dayScope === "week"}">Every ${WDL[wd]}</button></div>
-    <div class="daygrid">${keys.map(k => `<button type="button" data-dtpl="${k}" aria-pressed="${k === cur}"><b>${esc(DAYS[k].name)}</b><span class="sub">${esc(DAYS[k].d.split(" · ").slice(1).join(" · "))}</span></button>`).join("")}</div>
+    <div class="daygrid">${keys.map(k => `<button type="button" data-dtpl="${k}" aria-pressed="${k === cur}"><b>${esc(DAYS[k].name)}${ownRoutine(k) ? ` <span class="mine">YOURS</span>` : ""}</b><span class="sub">${esc(DAYS[k].d.split(" · ").slice(1).join(" · "))}</span></button>`).join("")}</div>
+    ${rtNew ? `<div class="rtnew"><div class="field"><label class="label" for="rtName">New routine name</label><input type="text" id="rtName" maxlength="40" placeholder="e.g. Full Body Circuit A" value="${esc(rtNew.name || "")}"></div>
+      <div class="locpick"><span class="label">Where</span>${["gym","home","rest"].map(l => `<button type="button" data-rtloc="${l}" aria-pressed="${rtNew.loc === l}">${l === "rest" ? "Rest / rehab" : LOCNAME[l]}</button>`).join("")}</div>
+      <div class="locpick"><span class="label">Start from</span><button type="button" data-rtfrom="blank" aria-pressed="${rtNew.from === "blank"}">Empty</button><button type="button" data-rtfrom="copy" aria-pressed="${rtNew.from === "copy"}">Copy of ${esc(DAYS[cur].name)}</button></div>
+      <div class="savebar"><button type="button" class="primary" data-rtmake="1">Create and put it on ${dayScope === "week" ? "every " + WDL[wd] : esc(fDate(curDate))}</button><button type="button" class="ghost" data-rtcancel="1">Cancel</button></div></div>`
+      : `<button type="button" class="ghost" data-rtstart="1">＋ New routine</button>`}
     ${dayOv[curDate] ? `<button type="button" class="ghost" data-dreset="1">↺ Back to the weekly plan (${esc(DAYS[sched[wd]].name)})</button>` : ""}
     ${(() => { const mon = mondayOf(curDate), wk = Array.from({length:7}, (_,i) => dayForDate(addDays(mon, i))), miss = ["mon","tue","thu","fri","sat"].filter(k => !wk.includes(k)), dup = [...new Set(wk.filter((k,i) => DAYS[k].loc !== "rest" && wk.indexOf(k) !== i))];
       return miss.length || dup.length ? `<p class="sub weekline">This week: ${dup.length ? `${dup.map(k => DAYS[k].name).join(", ")} twice` : ""}${dup.length && miss.length ? "; " : ""}${miss.length ? `no ${miss.map(k => DAYS[k].name).join(", ")}` : ""}.</p>` : ""; })()}
-    <p class="sub weekline">Weekly plan: ${sched.map((k,i) => `${WDS[i]} ${SHORT[k]}`).join(" · ")}${JSON.stringify(sched) !== JSON.stringify(SCHED_DEFAULT) ? ` <button type="button" class="ghost" data-dweekreset="1">Reset week</button>` : ""}</p>`;
+    <p class="sub weekline">Weekly plan: ${sched.map((k,i) => `${WDS[i]} ${shortOf(DAYS[k] ? k : SCHED_DEFAULT[i])}`).join(" · ")}${JSON.stringify(sched) !== JSON.stringify(SCHED_DEFAULT) ? ` <button type="button" class="ghost" data-dweekreset="1">Reset week</button>` : ""}</p>`;
 }
+let rtNew = null;
+$("#dayBox").addEventListener("input", e => { if (e.target.id === "rtName" && rtNew) rtNew.name = e.target.value; });
 $("#dayBox").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.rtstart) { rtNew = {name:"", loc:plan().loc === "rest" ? "gym" : plan().loc, from:"blank"}; renderDayBox(); const f = $("#rtName"); if (f) f.focus(); return; }
+  if (d.rtcancel) { rtNew = null; renderDayBox(); return; }
+  if (d.rtloc) { rtNew.loc = d.rtloc; renderDayBox(); return; }
+  if (d.rtfrom) { rtNew.from = d.rtfrom; renderDayBox(); return; }
+  if (d.rtmake) {
+    const name = (rtNew.name || "").trim(); if (!name) { $("#rtName").focus(); return; }
+    const id = "r" + Date.now().toString(36), src = plan();
+    const x = rtNew.from === "copy" ? src.x.map(r => r.slice(0, 4)) : (rtNew.loc === "rest" ? [] : [["heelwarm", 1, "4 min", ""]]);
+    myRoutines[id] = {name, loc:rtNew.loc, x}; routinesSave(); registerRoutine(id, myRoutines[id]);
+    if (dayScope === "week") { sched[wdIdx(curDate)] = id; delete dayOv[curDate]; } else dayOv[curDate] = id;
+    schedSave(); rtNew = null; $("#dayBox").hidden = true; goDate(curDate); setMode("edit"); feedback(false);
+    toast($("#edToast"), `${name} created. Add exercises below.`); return;
+  }
   if (d.dscope) { dayScope = d.dscope; renderDayBox(); return; }
   if (d.dtpl) { if (dayScope === "week") { sched[wdIdx(curDate)] = d.dtpl; delete dayOv[curDate]; } else { if (d.dtpl === sched[wdIdx(curDate)]) delete dayOv[curDate]; else dayOv[curDate] = d.dtpl; }
     schedSave(); feedback(false); $("#dayBox").hidden = true; goDate(curDate); return; }
@@ -1521,7 +1555,7 @@ function exCard(it){
       <details class="fn" id="fn-${k}"><summary><div class="exname"><h3>${pair?`<span class="pair">${pair}${it._n||""}</span>`:""}${esc(e.n)}${up?` <span class="upchip" aria-label="go up in weight">↑</span>`:""}${anyPR?` <span class="prtag">★ PR</span>`:""}${allDone && !anyPR?` <span class="donetag">Done</span>`:""}</h3><span class="mus">${esc(MUSCLE[k] || "")}</span>${it[4] ? `<span class="swapnote">⇄ ${hidApplied.has(it[4]) && !swaps[it[4]] ? "Replaces" : "Swapped in for"} ${esc(EX[it[4]].n)}${hidApplied.has(it[4]) && !swaps[it[4]] ? " (removed from your collection)" : ""}</span>` : ""}${isLater(it) ? `<span class="swapnote">↓ Moved to later</span>` : ""}</div><span class="i">${n > 1 ? n+" × " : ""}${esc(target)} · Form</span></summary>${formHtml(k)}</details>
       ${upHtml}
       <div class="last">${last ? `Last (${fDate(last.date)}): <b class="num">${esc(setsText(k,last.sets))}</b>` : "No history yet"}${prevBest[k] ? ` · Record: <b class="num">${esc(scoreText(k, prevBest[k]))}</b>` : ""}</div>
-      ${last && last.note ? `<p class="lastnote">📝 Last time: <b>${esc(last.note)}</b></p>` : ""}
+      ${(() => { const ln = lastNote(k); return ln ? `<p class="lastnote">📝 Last note (${fDate(ln.date)}${ln.day !== curDay && DAYS[ln.day] ? ", " + esc(DAYS[ln.day].name) : ""}): <b>${esc(ln.note)}</b></p>` : ""; })()}
       ${perSide(k) ? `<p class="lastnote">⚖️ Weight = plates on <b>one side</b> (not counting the bar or sled).</p>` : ""}
       <div class="sets ${u.length===1?"one":""} ${CD_KINDS.includes(e.k)?"cd":""}">${rows}</div>
       ${L ? "" : `<div class="setctl"><button type="button" class="ghost" data-rm="${k}"${draft[k].length > 1 ? "" : " disabled"} aria-label="Remove a set">− Set</button>${last ? `<button type="button" class="ghost" data-copy="${k}">Copy last</button>` : "<span></span>"}<button type="button" class="ghost" data-add="${k}" aria-label="Add a set">+ Set</button></div>`}
@@ -1675,7 +1709,7 @@ function planCard(it){
     </div>
     <textarea class="exnote" data-rnote="${base}" rows="2" placeholder="Routine note, shown every time you do ${DAYS[curDay].name} (e.g. use the 25s, seat at 4)">${esc(rn)}</textarea>
     ${swapHtml}
-    <div class="ex-foot">${swapChoices(it) === null ? "" : choices.length ? `<button type="button" class="ghost" data-swap="${base}" aria-expanded="${swapOpen===base}">⇄ Replace</button>` : `<button type="button" class="ghost" disabled>⇄ No other options</button>`}<button type="button" class="ghost" data-eopt="${base}">${isOpt(it) ? "↑ Make main" : "↓ Make optional"}</button>${base !== "heelwarm" ? `<button type="button" class="ghost danger" data-rmex="${base}">${rmArmed === base ? "Tap again to remove" : "✕ Remove"}</button>` : ""}</div>`;
+    <div class="ex-foot">${swapChoices(it) === null ? "" : choices.length ? `<button type="button" class="ghost" data-swap="${base}" aria-expanded="${swapOpen===base}">⇄ Replace</button>` : `<button type="button" class="ghost" disabled>⇄ No other options</button>`}${(() => { const xs = plan().x, i = xs.findIndex(r => r[0] === base), nx = xs[i + 1]; return nx && isOpt(nx) === isOpt(it) && !(pairOf(it) && pairOf(it) === pairOf(nx)) ? `<button type="button" class="ghost" data-pairnext="${base}">⊕ Superset with next</button>` : ""; })()}<button type="button" class="ghost" data-eopt="${base}">${isOpt(it) ? "↑ Make main" : "↓ Make optional"}</button>${base !== "heelwarm" ? `<button type="button" class="ghost danger" data-rmex="${base}">${rmArmed === base ? "Tap again to remove" : "✕ Remove"}</button>` : ""}</div>`;
   return `<div class="ex ${ed ? "exedit" : "exview"}" data-ex="${k}">
       <details class="fn" id="fn-${k}"><summary><div class="exname"><h3>${pair?`<span class="pair">${pair}${it._n||""}</span>`:""}${esc(e.n)}${up && !ed ? ` <span class="upchip" aria-label="go up in weight">↑</span>` : ""}</h3><span class="mus">${esc(MUSCLE[k] || "")}</span>${it[4] ? `<span class="swapnote">⇄ Replaces ${esc(EX[it[4]].n)} (removed from your collection)</span>` : ""}</div><span class="i">${n > 1 ? n+" × " : ""}${esc(target)} · Form</span></summary>${formHtml(k)}</details>
       ${!ed && up && !up.max ? `<div class="upb"><b>↑ Go up next time:</b> try ${up.next} lb.</div>` : ""}
@@ -1696,7 +1730,7 @@ function renderExList(){
       const g = []; while (i < list.length && pairOf(list[i]) === L) { g.push(Object.assign(list[i].slice(), {_n: g.length + 1})); i++; }
       out += `<div class="ss" ${blk(g[0])}><div class="sshead"><span class="pair">${L}</span><b>Superset ${L}</b>${mode === "edit" ? `<button type="button" class="ghost sssplit" data-esplit="${L}">↔ Split for good</button>` : ""}</div>${g.map(planCard).join("")}</div>`; } return out; };
     const head = mode === "edit"
-      ? `<div class="modebar edit"><span><b>✎ Editing ${DAYS[curDay].name}${DAYS[curDay].alt ? " (" + LOCNAME[plan().loc] + ")" : ""}</b><span class="sub">Changes are saved as you go.</span></span><button type="button" class="primary" data-mode="done">✓ Done</button></div>`
+      ? `<div class="modebar edit"><span>${ownRoutine(curDay) ? `<input type="text" class="rname" data-rname="${curDay}" value="${esc(DAYS[curDay].name)}" aria-label="Routine name">` : `<b>✎ Editing ${DAYS[curDay].name}${DAYS[curDay].alt ? " (" + LOCNAME[plan().loc] + ")" : ""}</b>`}<span class="sub">Changes are saved as you go.${ownRoutine(curDay) ? ` <button type="button" class="ghost danger" data-rtdel="${curDay}">${rmArmed === "rt" + curDay ? "Tap again to delete" : "Delete routine"}</button>` : ""}</span></span><button type="button" class="primary" data-mode="done">✓ Done</button></div>`
       : `<div class="modebar"><span class="sub">Viewing the routine. Start or log a workout to fill in sets.</span><button type="button" class="ghost" data-mode="edit">✎ Edit routine</button></div>`;
     $("#exList").innerHTML = head + grp(ess) + (opt.length ? `<div class="opthead"><h3>If you have time</h3><span class="sub">~${r5(opt.reduce((a,it) => a + itemMin(it), 0))} min · fine to skip on busy days</span></div>` + grp(opt) : "");
     openSet.forEach(id => { const d = document.getElementById(id); if (d) d.open = true; });
@@ -1769,7 +1803,8 @@ const exInputH = e => {
   markDirty();
 };
 $("#exList").addEventListener("input", exInputH);
-$("#exList").addEventListener("change", e => { const t = e.target; if (t.dataset.et) { const k = t.dataset.et, v = t.value.trim(); if (v) editPlan(x => { const r = x.find(r => r[0] === k); if (r) r[2] = v; }); } });
+$("#exList").addEventListener("change", e => { const t = e.target;
+  if (t.dataset.rname) { const id = t.dataset.rname, v = t.value.trim(); if (v && myRoutines[id]) { myRoutines[id].name = v; routinesSave(); registerRoutine(id, {...myRoutines[id], x:DAYS[id].x}); renderDayPick(); } return; } if (t.dataset.et) { const k = t.dataset.et, v = t.value.trim(); if (v) editPlan(x => { const r = x.find(r => r[0] === k); if (r) r[2] = v; }); } });
 function fillSet(k, i){
   const kind = EX[k].k, r = draft[k][i], h = hints[k] && hints[k][i];
   const it = items().find(x => x[0] === k), tnum = (String(it ? it[2] : "").match(/\d+/) || [])[0];
@@ -1836,6 +1871,18 @@ function setReady(k, i){ const r = draft[k][i]; return (EX[k].k === "lift" ? (WE
 function planBlocks(x){ const out = []; x.forEach(r => { const L = (r[3] || "").replace(/o/g, ""), last = out[out.length-1]; if (L && last && last.L === L) last.rows.push(r); else out.push({L, opt:/o/.test(r[3] || ""), rows:[r]}); }); return out; }
 function editClick(b){
   const d = b.dataset;
+  if (d.rtdel) { const id = d.rtdel;
+    if (rmArmed !== "rt" + id) { rmArmed = "rt" + id; clearTimeout(rmT); rmT = setTimeout(() => { rmArmed = null; renderExList(); }, 3500); renderExList(); return; }
+    rmArmed = null; delete myRoutines[id]; routinesSave(); delete DAYS[id];
+    sched = sched.map((k, i) => k === id ? SCHED_DEFAULT[i] : k); Object.keys(dayOv).forEach(ds => { if (dayOv[ds] === id) delete dayOv[ds]; });
+    Object.keys(planEdits).forEach(k => { if (k.startsWith(id + "-") || k.includes("|" + id + "-")) delete planEdits[k]; }); planEditsSave(); schedSave();
+    mode = "view"; goDate(curDate); return; }
+  if (d.pairnext) { const k = d.pairnext;
+    editPlan(x => { const i = x.findIndex(r => r[0] === k), nx = x[i + 1]; if (i < 0 || !nx || /o/.test(x[i][3] || "") !== /o/.test(nx[3] || "")) return;
+      const L0 = (x[i][3] || "").replace(/o/g, ""), Ln = (nx[3] || "").replace(/o/g, "");
+      const used = new Set(x.map(r => (r[3] || "").replace(/o/g, "")).filter(Boolean)), L = L0 || Ln || "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find(c => !used.has(c));
+      [x[i], nx].forEach(r => { const o = /o/.test(r[3] || "") ? "o" : ""; const old = (r[3] || "").replace(/o/g, ""); if (old && old !== L) x.forEach(q => { if ((q[3] || "").replace(/o/g, "") === old) q[3] = L + o; }); r[3] = L + o; }); });
+    toast($("#edToast"), "Superset made: one set of each, back to back."); buzz(false); return; }
   if (d.esplit) { const L = d.esplit; editPlan(x => x.forEach(r => { if (((r[3] || "").replace(/o/g, "")) === L) r[3] = (r[3] || "").replace(L, ""); })); toast($("#edToast"), `Superset ${L} is now regular sets.`); buzz(false); return; }
   if (d.swapall) { swapAll = d.swapall; renderExList(); return; }
   if (d.swap) { openPicker("replace", d.swap); return; }
@@ -2161,9 +2208,9 @@ async function focusEnd(){
   confetti(innerWidth * 0.5, innerHeight * 0.4, 90, Math.PI); feedback(true);
   renderExList(); renderTimer();
 }
-function renderRestBtn(){ $("#fRest").textContent = FB.rest ? `Rest ${FB.rest}s` : "Rest off"; $("#fRest").setAttribute("aria-label", FB.rest ? `Rest timer ${FB.rest} seconds; tap to change` : "Rest timer off; tap to turn on"); }
-$("#fRest").addEventListener("click", () => {
-  const opts = [0, 60, 90, 120], i = opts.indexOf(FB.rest || 0); FB.rest = opts[(i + 1) % opts.length];
+function renderRestBtn(){ const sel = $("#fRest"); if (![...sel.options].some(o => +o.value === (FB.rest || 0))) sel.insertAdjacentHTML("beforeend", `<option value="${FB.rest}">Rest ${FB.rest}s</option>`); sel.value = String(FB.rest || 0); }
+$("#fRest").addEventListener("change", () => {
+  FB.rest = +$("#fRest").value || 0;
   try { localStorage.setItem("leancut-fb", JSON.stringify(FB)); } catch(e){} renderRestBtn(); buzz(false);
   if (!FB.rest && cd.k === "_rest") cdStop();
 });
@@ -2790,7 +2837,7 @@ $("#scanIn").addEventListener("change", async e => {
 
 /* ---------- WATER ---------- */
 // Plan: about 3 liters (~100 oz) a day, more on gym days.
-const GYM_DAYS = ["tue","thu","fri"];
+const GYM_DAYS = { includes: k => !!DAYS[k] && (DAYS[k].loc === "gym" || ["tue","thu","fri"].includes(k)) };
 const waterGoal = ds => GYM_DAYS.includes(dayForDate(ds)) ? 120 : 100;
 const waterOz = ds => { const w = state.water[ds]; return w ? (w.log || []).reduce((a,x) => a + (num(x.oz)||0), 0) : 0; };
 /* ---------- daily heel routine (saved with that day's water entry) ---------- */
@@ -3091,7 +3138,7 @@ if (STANDALONE) {
   $("#backupPanel").hidden = false;
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
 }
-function backupData(){ return {app:"lean-cut-log", v:1, exported:new Date().toISOString(), sessions:state.sessions, weights:state.weights, measures:state.measures, water:state.water, food:state.food, hidden:[...hidden], plans:planEdits, rnotes, custom:customEx, exEdits, sched, dayOv}; }
+function backupData(){ return {app:"lean-cut-log", v:1, exported:new Date().toISOString(), sessions:state.sessions, weights:state.weights, measures:state.measures, water:state.water, food:state.food, hidden:[...hidden], plans:planEdits, rnotes, custom:customEx, exEdits, routines:myRoutines, sched, dayOv}; }
 const markExported = () => { try { localStorage.setItem("leancut-lastexport", today()); } catch(e){} $("#reportExport").hidden = true; $("#reportBanBk").hidden = true; };
 $("#reportExport") && $("#reportExport").addEventListener("click", () => $("#bkExport").click());
 $("#bkExport").addEventListener("click", async () => {
@@ -3115,6 +3162,7 @@ $("#bkImport").addEventListener("change", async e => {
     if (Array.isArray(d.hidden)) { d.hidden.forEach(k => hidden.add(k)); hiddenSave(); }
     if (d.plans && typeof d.plans === "object") { Object.assign(planEdits, d.plans); planEditsSave(); }
     if (d.exEdits && typeof d.exEdits === "object") { Object.assign(exEdits, d.exEdits); try { localStorage.setItem(EXEK, JSON.stringify(exEdits)); } catch(e){} Object.entries(d.exEdits).forEach(([k, c]) => { try { if (EX[k]) applyEdit(k, c); } catch(e){} }); }
+    if (d.routines && typeof d.routines === "object") { Object.assign(myRoutines, d.routines); routinesSave(); Object.entries(d.routines).forEach(([id, r]) => registerRoutine(id, r)); }
     if (Array.isArray(d.sched) && d.sched.length === 7) sched = d.sched;
     if (d.dayOv && typeof d.dayOv === "object") Object.assign(dayOv, d.dayOv);
     schedSave();
@@ -3667,7 +3715,7 @@ renderTimer();
 </script>
 
 <script>
-window.APP_V = 86; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
+window.APP_V = 88; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
 // Check for a new version whenever the app comes back to the screen; reload into it once it's ready
 // (but never in the middle of the one-at-a-time workout view).
 if ("serviceWorker" in navigator) addEventListener("load", () => {
