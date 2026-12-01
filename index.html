@@ -1258,6 +1258,8 @@ const sessionLoc = s => s.loc || (DAYS[s.day] ? DAYS[s.day].loc : "gym");
 // Your own edits to a day's routine (per weekday + gym/home), kept on this device and in backups.
 const PK = "leancut-plans";
 let planEdits = (() => { try { return JSON.parse(localStorage.getItem(PK) || "{}") || {}; } catch(e){ return {}; } })();
+// Ankle alphabet is 2 sets of 1 alphabet: fix routines saved before that change.
+Object.values(planEdits).forEach(x => Array.isArray(x) && x.forEach(r => { if (r[0] === "anklealpha" && r[1] === 1) { r[1] = 2; r[2] = "1 alphabet"; } }));
 function planEditsSave(){ try { localStorage.setItem(PK, JSON.stringify(planEdits)); } catch(e){} }
 function basePlan(day, loc){ const D = DAYS[day]; return D.alt && loc === D.alt.loc ? {loc:D.alt.loc, d:D.alt.d, x:D.alt.x} : {loc:D.loc, d:D.d, x:D.x}; }
 function plan(day = curDay, loc = curLoc){ const p = basePlan(day, loc), e = (day === curDay && planEdits[curDate + "|" + day + "-" + p.loc]) || planEdits[day + "-" + p.loc]; return e && Array.isArray(e) ? {...p, x:e.filter(it => EX[it[0]]), edited:true} : p; }
@@ -1811,7 +1813,8 @@ function fillSet(k, i){
   r.forEach((v,j) => {
     if (v !== "" && v != null) return;
     if (kind === "lift" && j === 0) { if (h && h[0] !== "" && h[0] != null) r[0] = h[0]; return; }
-    if (h && h[j] !== "" && h[j] != null) r[j] = h[j];
+    if (kind === "rounds" && tnum) r[j] = +tnum; // rounds follow the plan (e.g. 1 alphabet per set)
+    else if (h && h[j] !== "" && h[j] != null) r[j] = h[j];
     else if (tnum && kind !== "steps") r[j] = +tnum;
   });
   const need = kind === "lift" ? [0,1] : [0];
@@ -2125,6 +2128,7 @@ function focusOpen(){
   focusSave(); document.body.classList.add("focusing"); pageLock("focus", true); $("#focus").hidden = false; renderExList(); renderTimer(); renderRestBtn();
 }
 function focusClose(){
+  endUndo = null;
   $("#fUndo").hidden = true; fUndoSnap = null;
   focus.open = false; focusSave(); document.body.classList.remove("focusing"); pageLock("focus", false); $("#focus").hidden = true;
   $("#fBody").innerHTML = ""; renderExList(); renderTimer();
@@ -2140,7 +2144,7 @@ function renderFocus(group){
     <div class="fstats"><div><b>${mins ?? "–"}</b><span class="sub">min</span></div><div><b>${sets}</b><span class="sub">sets</span></div><div><b>${prs}</b><span class="sub">PR${prs === 1 ? "" : "s"}</span></div></div>
     <div class="fnote"><label class="label" for="fNote">Workout notes</label>${skipped.length ? `<p class="skipline">Skipped: ${esc(skipped.join(", "))}</p>` : ""}
     <textarea id="fNote" rows="4" placeholder="How did it feel? Why was anything skipped? Anything to change next time?">${esc(wnote)}</textarea></div>
-    <div class="row2"><button type="button" class="primary" data-fclose="1">Save note and close</button></div></div>`; }
+    <div class="row2"><button type="button" class="primary" data-fclose="1">Save note and close</button>${endUndo ? `<button type="button" class="ghost" data-fresume="1">↩ Oops, resume the workout</button>` : ""}</div></div>`; }
   else if (!cur || (cur.opt && !focus.opt)) {
     const optLeft = gs.filter(g => g.opt && !focus.fin.includes(g.id));
     html = `<div class="fdone"><div class="big">🎉</div><h2>${essLeft.length ? "" : "Main exercises done!"}</h2>
@@ -2174,7 +2178,7 @@ $("#fUndoBtn").addEventListener("click", () => {
 });
 const fSnapState = () => ({fin:[...focus.fin], back:[...focus.back], later:[...later]});
 function fLater(){
-  const cur = fCurrent(); if (!cur) return;
+  const cur = fCurrent(); if (!cur) return; fStopTimers(cur);
   const sameSec = fGroups().filter(g => g.opt === cur.opt && !focus.fin.includes(g.id));
   if (sameSec.length < 2) { toast($("#fToast"), "Nothing else left to do first."); fSnap(); return; }
   buzz(false); fUndoSnap = fSnapState();
@@ -2184,8 +2188,9 @@ function fLater(){
     focusSave(); markDirty(); renderExList();
   });
 }
+function fStopTimers(cur){ if (cd.k != null && (cd.k === "_rest" || (cur && cur.its.some(it => it[0] === cd.k)))) cdStop(); }
 function fDone(){
-  const cur = fCurrent(); if (!cur) return;
+  const cur = fCurrent(); if (!cur) return; fStopTimers(cur);
   const ticks = cur.its.reduce((a,[k]) => a + (done[k] || []).filter(Boolean).length, 0), total = cur.its.reduce((a,[k]) => a + (done[k] || []).length, 0);
   feedback(false); fUndoSnap = fSnapState();
   fAnimate(1, () => {
@@ -2195,9 +2200,10 @@ function fDone(){
   });
 }
 function fSnap(){ const c = $("#fCard"), w = $("#fWrap"); if (c) { c.style.transform = ""; c.style.opacity = ""; } if (w) { w.classList.remove("l","r","go"); w.style.removeProperty("--sw"); } }
+let endUndo = null;
 async function focusEnd(){
-  if (cd.k === "_rest") cdStop();
-  const tm = timerGet(); if (tm && tm.date === curDate) $("#dur").value = timerMinutes(tm);
+  if (cd.k != null) cdStop();
+  const tm = timerGet(); endUndo = {tm: tm ? {...tm} : null, fin:[...focus.fin], back:[...focus.back], opt:focus.opt, dur:$("#dur").value}; if (tm && tm.date === curDate) $("#dur").value = timerMinutes(tm);
   let sets = 0, prs = 0; Object.keys(draft).forEach(k => (done[k] || []).forEach((x,i) => { if (x) { sets++; if (isPR(k, i)) prs++; } }));
   const skipped = items().filter(it => !isOpt(it) && !(done[it[0]] || []).some(Boolean)).map(it => EX[it[0]].n);
   const mins = num($("#dur").value);
@@ -2232,6 +2238,11 @@ $("#fBody").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (b && b.dataset.fopt) { focus.opt = true; focusSave(); renderExList(); return; }
   if (b && b.dataset.fend) { focusEnd(); return; }
+  if (b && b.dataset.fresume && endUndo) { const u = endUndo; endUndo = null;
+    // Put the clock back (counting the time since you ended), reopen the cards where you were.
+    if (u.tm) timerSet(u.tm); $("#dur").value = u.dur;
+    Object.assign(focus, {ended:null, fin:u.fin, back:u.back, opt:u.opt}); focusSave();
+    mode = "run"; modeSet = true; unlocked = true; renderExList(); renderTimer(); buzz(false); toast($("#fToast"), "Back in your workout. End it again when you're done."); return; }
   if (b && b.dataset.fclose) {
     const t = $("#fNote"), v = t ? t.value.trim() : null, sv = state.sessions[sid()];
     if (v != null && sv && v !== (sv.note || "")) { wnote = v; putSession(sid(), {...sv, note:v}).catch(() => {}); }
@@ -3715,7 +3726,7 @@ renderTimer();
 </script>
 
 <script>
-window.APP_V = 88; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
+window.APP_V = 89; try { document.getElementById("appVer").textContent = "App version " + window.APP_V; } catch(e) {}
 // Check for a new version whenever the app comes back to the screen; reload into it once it's ready
 // (but never in the middle of the one-at-a-time workout view).
 if ("serviceWorker" in navigator) addEventListener("load", () => {
